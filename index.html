@@ -1845,7 +1845,27 @@
       const SoundEngine = (() => {
         let ctx = null;
         let enabled = false;
+        let userMuted = false;
         let carolCursor = 0;
+
+        const MOCHI_VOICE_CLIPS = [
+          './audio/laugh-1.mp3',
+          './audio/laugh-2.mp3',
+          './audio/laugh-3.mp3',
+          './audio/mai-kachousen-1.mp3',
+          './audio/mai-kachousen-2.mp3',
+          './audio/mai-hora-1.mp3',
+          './audio/mai-hora-2.mp3',
+          './audio/mai-hora-3.mp3',
+          './audio/mai-nipponichi.mp3'
+        ];
+        const voiceBuffers = new Array(MOCHI_VOICE_CLIPS.length).fill(null);
+        const voiceLoading = new Array(MOCHI_VOICE_CLIPS.length).fill(false);
+        let voicesPreloadStarted = false;
+        let lastVoiceIdx = -1;
+        let activeVoiceSource = null;
+        let activeVoiceGain = null;
+        let activeHtmlAudio = null;
 
         function ensureCtx() {
           if (!ctx) {
@@ -1858,6 +1878,110 @@
           return ctx;
         }
 
+        function loadVoiceClip(idx) {
+          if (voiceBuffers[idx] || voiceLoading[idx]) return;
+          const ac = ensureCtx();
+          if (!ac || typeof fetch !== 'function') return;
+          voiceLoading[idx] = true;
+          fetch(MOCHI_VOICE_CLIPS[idx])
+            .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP ' + res.status))))
+            .then((buf) => ac.decodeAudioData(buf))
+            .then((decoded) => {
+              voiceBuffers[idx] = decoded;
+            })
+            .catch(() => {})
+            .finally(() => {
+              voiceLoading[idx] = false;
+            });
+        }
+
+        function preloadMochiVoices() {
+          if (voicesPreloadStarted) return;
+          voicesPreloadStarted = true;
+          for (let i = 0; i < MOCHI_VOICE_CLIPS.length; i++) {
+            loadVoiceClip(i);
+          }
+        }
+
+        function stopActiveVoice(ac) {
+          if (activeVoiceSource && activeVoiceGain && ac) {
+            try {
+              const t = ac.currentTime;
+              activeVoiceGain.gain.cancelScheduledValues(t);
+              activeVoiceGain.gain.setValueAtTime(activeVoiceGain.gain.value, t);
+              activeVoiceGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+              activeVoiceSource.stop(t + 0.045);
+            } catch (_) {}
+          }
+          activeVoiceSource = null;
+          activeVoiceGain = null;
+          if (activeHtmlAudio) {
+            try {
+              activeHtmlAudio.pause();
+              activeHtmlAudio.currentTime = 0;
+            } catch (_) {}
+            activeHtmlAudio = null;
+          }
+        }
+
+        function playMochiVoice() {
+          if (!enabled) return false;
+          const ac = ensureCtx();
+          preloadMochiVoices();
+
+          const total = MOCHI_VOICE_CLIPS.length;
+          let idx = Math.floor(Math.random() * total);
+          if (total > 1 && idx === lastVoiceIdx) {
+            idx = (idx + 1 + Math.floor(Math.random() * (total - 1))) % total;
+          }
+          lastVoiceIdx = idx;
+
+          const clipUrl = MOCHI_VOICE_CLIPS[idx];
+          const clipName = clipUrl.split('/').pop();
+          document.body.dataset.lastMochiVoice = clipName;
+
+          const buf = voiceBuffers[idx];
+          if (ac && buf) {
+            try {
+              stopActiveVoice(ac);
+              const src = ac.createBufferSource();
+              const gain = ac.createGain();
+              src.buffer = buf;
+              src.playbackRate.value = 0.96 + Math.random() * 0.08;
+              gain.gain.setValueAtTime(0.86, ac.currentTime);
+              src.connect(gain).connect(ac.destination);
+              src.onended = () => {
+                if (activeVoiceSource === src) {
+                  activeVoiceSource = null;
+                  activeVoiceGain = null;
+                }
+              };
+              activeVoiceSource = src;
+              activeVoiceGain = gain;
+              src.start(ac.currentTime);
+              return true;
+            } catch (_) {}
+          }
+
+          // Fallback to HTMLAudioElement (covers first click before decode finishes & file:// protocol)
+          try {
+            stopActiveVoice(ac);
+            const audio = new Audio(clipUrl);
+            audio.volume = 0.86;
+            audio.playbackRate = 0.96 + Math.random() * 0.08;
+            activeHtmlAudio = audio;
+            audio.onended = () => {
+              if (activeHtmlAudio === audio) activeHtmlAudio = null;
+            };
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+            loadVoiceClip(idx);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+
         function syncIcon() {
           const btn = document.getElementById('soundToggle');
           if (btn) btn.classList.toggle('muted', !enabled);
@@ -1865,17 +1989,24 @@
 
         function unlockAndEnable() {
           ensureCtx();
-          if (!enabled) {
+          if (!enabled && !userMuted) {
             enabled = true;
             syncIcon();
           }
+          if (enabled) preloadMochiVoices();
         }
 
         function toggle() {
           ensureCtx();
           enabled = !enabled;
+          userMuted = !enabled;
           syncIcon();
-          if (enabled) playFoley('reveal');
+          if (enabled) {
+            preloadMochiVoices();
+            playFoley('reveal');
+          } else {
+            stopActiveVoice(ctx);
+          }
           return enabled;
         }
 
@@ -1974,7 +2105,7 @@
           playFoley('celesta', noteIdx / PENTATONIC_HZ.length);
         }
 
-        return { unlockAndEnable, toggle, playFoley, playCarolStep };
+        return { unlockAndEnable, toggle, playFoley, playCarolStep, playMochiVoice };
       })();
 
       // =========================================================================
@@ -4005,8 +4136,11 @@
         item.anchor.getWorldPosition(wp);
         wp.y -= 0.32;
         spawnStardustBurst(wp, 16, Math.random() > 0.5);
-        SoundEngine.playFoley('bounce', item.hNorm);
-        SoundEngine.playFoley('celesta', item.hNorm);
+        const voicePlayed = SoundEngine.playMochiVoice();
+        if (!voicePlayed) {
+          SoundEngine.playFoley('bounce', item.hNorm);
+          SoundEngine.playFoley('celesta', item.hNorm);
+        }
       }
 
       function syncNavigationUI() {
