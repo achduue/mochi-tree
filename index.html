@@ -521,6 +521,15 @@
       opacity: 0.9;
     }
 
+    @keyframes spinShuffle {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    #photoShuffleBtn.shuffling svg {
+      animation: spinShuffle 0.68s var(--ease-apple);
+    }
+
     /* =========================================================================
        Right-Edge Wordless Sculptural Pull-Lever Dispenser (Webpage 1 Hardware)
        ========================================================================= */
@@ -1510,6 +1519,16 @@
       </svg>
     </button>
     <input id="photoFileInput" type="file" accept="image/*" multiple hidden />
+
+    <button id="photoShuffleBtn" class="glass-glyph-btn" type="button" title="随机刷新相框图片 (R)" aria-label="Randomize Frame Photos">
+      <svg viewBox="0 0 24 24">
+        <polyline points="16 3 21 3 21 8"/>
+        <line x1="4" y1="20" x2="21" y2="3"/>
+        <polyline points="21 16 21 21 16 21"/>
+        <line x1="15" y1="15" x2="21" y2="21"/>
+        <line x1="4" y1="4" x2="9" y2="9"/>
+      </svg>
+    </button>
 
     <button id="postcardBtn" class="glass-glyph-btn" type="button" aria-label="Capture Frame">
       <svg viewBox="0 0 24 24">
@@ -3398,32 +3417,337 @@
       const photoHitMeshes = [];
       let nextUploadSlot = 0;
 
-      function makeAbstractPaletteArt(idx) {
+      function applyPhotoTexture(card, tex) {
+        const prevMap = card.photoMat.map;
+        card.photoMat.map = tex;
+        card.photoMat.needsUpdate = true;
+        if (prevMap && prevMap !== tex && typeof prevMap.dispose === 'function') {
+          prevMap.dispose();
+        }
+      }
+
+      function makeRandomProceduralArt(seedHint = 0) {
         const cvs = document.createElement('canvas');
-        cvs.width = 256;
-        cvs.height = 256;
+        cvs.width = 512;
+        cvs.height = 512;
         const c = cvs.getContext('2d');
-        const pals = [
-          ['#131626', '#242942', '#f8ce46', '#65c47b'],
-          ['#0b2226', '#154448', '#65c47b', '#efe0c2'],
-          ['#241624', '#46263c', '#f29cb0', '#f8ce46'],
-          ['#1c160f', '#3d2c19', '#ec9e38', '#efe0c2']
+
+        let s = ((Date.now() ^ Math.floor(Math.random() * 0xffffffff) ^ ((seedHint + 1) * 2654435761)) >>> 0) || 1;
+        const rnd = () => {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+
+        const palettes = [
+          ['#0b132b', '#1c2541', '#5bc0be', '#f8ce46', '#ff8fab'],
+          ['#101926', '#1f3a52', '#65c47b', '#efe0c2', '#f7b267'],
+          ['#21152c', '#4a2545', '#f29cb0', '#ffd166', '#9bf6ff'],
+          ['#1a1423', '#3d314a', '#ec9e38', '#f6e7cb', '#72efdd'],
+          ['#081c15', '#1b4332', '#52b788', '#ffd166', '#d8f3dc'],
+          ['#161a30', '#31304d', '#f0a6ca', '#b8bedd', '#ffe5b4']
         ];
-        const pal = pals[idx % pals.length];
-        const g = c.createLinearGradient(0, 0, 0, 256);
-        g.addColorStop(0, pal[0]);
-        g.addColorStop(1, pal[1]);
-        c.fillStyle = g;
-        c.fillRect(0, 0, 256, 256);
-        for (let k = 0; k < 22; k++) {
-          c.fillStyle = k % 2 === 0 ? `${pal[2]}44` : `${pal[3]}33`;
+        const pal = palettes[Math.floor(rnd() * palettes.length)];
+        const style = Math.floor(rnd() * 5);
+
+        const skyGrad = c.createLinearGradient(0, 0, rnd() * 140, 512);
+        skyGrad.addColorStop(0, pal[0]);
+        skyGrad.addColorStop(0.62, pal[1]);
+        skyGrad.addColorStop(1, pal[0]);
+        c.fillStyle = skyGrad;
+        c.fillRect(0, 0, 512, 512);
+
+        // Starfield
+        const starCount = 38 + Math.floor(rnd() * 44);
+        for (let i = 0; i < starCount; i++) {
+          const sx = rnd() * 512;
+          const sy = rnd() * 340;
+          const sr = 0.7 + rnd() * 2.1;
+          c.fillStyle = `rgba(255, 250, 236, ${(0.28 + rnd() * 0.65).toFixed(2)})`;
           c.beginPath();
-          c.arc((k * 59) % 256, (k * 43) % 256, 8 + (k % 7) * 5, 0, Math.PI * 2);
+          c.arc(sx, sy, sr, 0, Math.PI * 2);
           c.fill();
         }
+
+        if (style === 0) {
+          // Aurora Ridge + Mirror Lake
+          for (let b = 0; b < 3; b++) {
+            const ag = c.createLinearGradient(0, 50 + b * 45, 512, 230 + b * 35);
+            ag.addColorStop(0, `${pal[2]}00`);
+            ag.addColorStop(0.5, `${b % 2 === 0 ? pal[2] : pal[4]}66`);
+            ag.addColorStop(1, `${pal[3]}00`);
+            c.fillStyle = ag;
+            c.beginPath();
+            c.moveTo(0, 180 + b * 25);
+            for (let x = 0; x <= 512; x += 32) {
+              const y = 135 + b * 32 + Math.sin(x * 0.015 + b * 1.7 + rnd() * 0.6) * 42;
+              c.lineTo(x, y);
+            }
+            c.lineTo(512, 290 + b * 20);
+            c.lineTo(0, 290 + b * 20);
+            c.closePath();
+            c.fill();
+          }
+          const moonX = 96 + rnd() * 320;
+          const moonY = 88 + rnd() * 90;
+          const halo = c.createRadialGradient(moonX, moonY, 8, moonX, moonY, 86);
+          halo.addColorStop(0, '#fff7dc');
+          halo.addColorStop(0.32, `${pal[3]}88`);
+          halo.addColorStop(1, `${pal[3]}00`);
+          c.fillStyle = halo;
+          c.beginPath();
+          c.arc(moonX, moonY, 86, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = '#fff9e6';
+          c.beginPath();
+          c.arc(moonX, moonY, 24 + rnd() * 14, 0, Math.PI * 2);
+          c.fill();
+
+          for (let layer = 0; layer < 2; layer++) {
+            c.fillStyle = layer === 0 ? 'rgba(10, 14, 24, 0.65)' : 'rgba(7, 10, 18, 0.92)';
+            c.beginPath();
+            c.moveTo(0, 512);
+            const baseY = 305 + layer * 48;
+            for (let x = 0; x <= 512; x += 28) {
+              const peak = Math.sin(x * (0.012 + layer * 0.006) + rnd() * 0.4) * (46 - layer * 14)
+                + Math.cos(x * 0.025 + layer * 2.1) * 18;
+              c.lineTo(x, baseY - Math.abs(peak));
+            }
+            c.lineTo(512, 512);
+            c.closePath();
+            c.fill();
+          }
+        } else if (style === 1) {
+          // Moonlit Botanical Glow
+          const cx = 256 + (rnd() - 0.5) * 90;
+          const cy = 220 + (rnd() - 0.5) * 70;
+          const orb = c.createRadialGradient(cx, cy, 12, cx, cy, 190);
+          orb.addColorStop(0, `${pal[3]}cc`);
+          orb.addColorStop(0.45, `${pal[4]}55`);
+          orb.addColorStop(1, `${pal[0]}00`);
+          c.fillStyle = orb;
+          c.beginPath();
+          c.arc(cx, cy, 190, 0, Math.PI * 2);
+          c.fill();
+
+          const petals = 8 + Math.floor(rnd() * 8);
+          c.save();
+          c.translate(cx, cy);
+          for (let p = 0; p < petals; p++) {
+            c.rotate((Math.PI * 2) / petals);
+            c.fillStyle = p % 2 === 0 ? `${pal[2]}66` : `${pal[4]}55`;
+            c.beginPath();
+            c.ellipse(0, -68 - rnd() * 24, 20 + rnd() * 14, 58 + rnd() * 28, 0, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.fillStyle = '#fff6da';
+          c.beginPath();
+          c.arc(0, 0, 26 + rnd() * 10, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        } else if (style === 2) {
+          // Cosmic Nebula Ribbons
+          for (let n = 0; n < 14; n++) {
+            const nx = rnd() * 512;
+            const ny = rnd() * 512;
+            const nr = 55 + rnd() * 125;
+            const col = pal[2 + (n % 3)];
+            const ng = c.createRadialGradient(nx, ny, 4, nx, ny, nr);
+            ng.addColorStop(0, `${col}77`);
+            ng.addColorStop(1, `${col}00`);
+            c.fillStyle = ng;
+            c.beginPath();
+            c.arc(nx, ny, nr, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.strokeStyle = `${pal[3]}88`;
+          c.lineWidth = 1.6;
+          c.beginPath();
+          for (let k = 0; k < 7; k++) {
+            const x = 64 + rnd() * 384;
+            const y = 64 + rnd() * 384;
+            if (k === 0) c.moveTo(x, y);
+            else c.lineTo(x, y);
+          }
+          c.stroke();
+        } else if (style === 3) {
+          // Stained-Glass Art Deco Facets
+          const cols = 4 + Math.floor(rnd() * 3);
+          const cell = 512 / cols;
+          for (let gx = 0; gx < cols; gx++) {
+            for (let gy = 0; gy < cols; gy++) {
+              const x0 = gx * cell;
+              const y0 = gy * cell;
+              c.fillStyle = `${pal[1 + Math.floor(rnd() * 4)]}bb`;
+              c.beginPath();
+              c.moveTo(x0, y0);
+              c.lineTo(x0 + cell, y0);
+              c.lineTo(x0 + cell * rnd(), y0 + cell);
+              c.closePath();
+              c.fill();
+
+              c.fillStyle = `${pal[2 + Math.floor(rnd() * 3)]}88`;
+              c.beginPath();
+              c.moveTo(x0 + cell, y0);
+              c.lineTo(x0 + cell, y0 + cell);
+              c.lineTo(x0, y0 + cell);
+              c.closePath();
+              c.fill();
+            }
+          }
+          c.strokeStyle = 'rgba(248, 206, 70, 0.36)';
+          c.lineWidth = 2;
+          for (let i = 1; i < cols; i++) {
+            c.beginPath();
+            c.moveTo(i * cell, 0);
+            c.lineTo(i * cell, 512);
+            c.moveTo(0, i * cell);
+            c.lineTo(512, i * cell);
+            c.stroke();
+          }
+        } else {
+          // Pastel Horizon & Calm Water Ripples
+          const horizon = 250 + rnd() * 70;
+          const sunX = 110 + rnd() * 292;
+          const sunR = 36 + rnd() * 24;
+          const sg = c.createRadialGradient(sunX, horizon - 18, 6, sunX, horizon - 18, sunR * 3.2);
+          sg.addColorStop(0, '#fff7dc');
+          sg.addColorStop(0.35, `${pal[3]}aa`);
+          sg.addColorStop(1, `${pal[4]}00`);
+          c.fillStyle = sg;
+          c.beginPath();
+          c.arc(sunX, horizon - 18, sunR * 3.2, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = '#fff5d6';
+          c.beginPath();
+          c.arc(sunX, horizon - 18, sunR, 0, Math.PI * 2);
+          c.fill();
+
+          const wg = c.createLinearGradient(0, horizon, 0, 512);
+          wg.addColorStop(0, pal[1]);
+          wg.addColorStop(1, pal[0]);
+          c.fillStyle = wg;
+          c.fillRect(0, horizon, 512, 512 - horizon);
+
+          for (let r = 0; r < 24; r++) {
+            const ry = horizon + 10 + r * ((512 - horizon) / 24);
+            const rw = Math.max(18, (1.15 - r / 26) * 140 * (0.65 + rnd() * 0.6));
+            c.fillStyle = `rgba(255, 240, 198, ${(0.36 - r * 0.011).toFixed(2)})`;
+            c.fillRect(sunX - rw * 0.5 + (rnd() - 0.5) * 20, ry, rw, 2.5);
+          }
+        }
+
+        // Subtle gallery vignette so art sits cleanly inside the golden frame
+        const vig = c.createRadialGradient(256, 256, 150, 256, 256, 355);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(6,8,16,0.34)');
+        c.fillStyle = vig;
+        c.fillRect(0, 0, 512, 512);
+
         const tex = new THREE.CanvasTexture(cvs);
         tex.encoding = THREE.sRGBEncoding;
         return tex;
+      }
+
+      const photoShuffleBtn = document.getElementById('photoShuffleBtn');
+      let loadedRemotePhotoCount = 0;
+      let activePhotoBatchId = 0;
+
+      function syncPhotoDataset() {
+        if (photoShuffleBtn) {
+          photoShuffleBtn.dataset.loadedPhotos = String(loadedRemotePhotoCount);
+          photoShuffleBtn.dataset.photoBatch = String(activePhotoBatchId);
+        }
+      }
+
+      function loadRandomPhotoForCard(card, batchKey, slotIdx, batchId) {
+        card.loadToken = (card.loadToken || 0) + 1;
+        const token = card.loadToken;
+        card.sourceKind = 'procedural';
+
+        // Instant randomized procedural artwork (also acts as seamless offline fallback)
+        applyPhotoTexture(card, makeRandomProceduralArt(batchId * 31 + slotIdx));
+
+        const uniqueSeed = `mt-${batchKey}-${slotIdx}-${Math.random().toString(36).slice(2, 8)}`;
+        const url = `https://picsum.photos/seed/${uniqueSeed}/512/512`;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.decoding = 'async';
+
+        let settled = false;
+        const timer = setTimeout(() => {
+          settled = true;
+          img.onload = null;
+          img.onerror = null;
+        }, 12000);
+
+        img.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (card.loadToken !== token) return;
+          try {
+            const cvs = document.createElement('canvas');
+            cvs.width = 512;
+            cvs.height = 512;
+            const c = cvs.getContext('2d');
+            const sw = img.naturalWidth || img.width;
+            const sh = img.naturalHeight || img.height;
+            const side = Math.min(sw, sh);
+            c.drawImage(img, (sw - side) * 0.5, (sh - side) * 0.5, side, side, 0, 0, 512, 512);
+            // Verify canvas is not CORS-tainted before applying to WebGL (keeps poster export working)
+            c.getImageData(0, 0, 1, 1);
+            const tex = new THREE.CanvasTexture(cvs);
+            tex.encoding = THREE.sRGBEncoding;
+            applyPhotoTexture(card, tex);
+            card.sourceKind = 'picsum';
+            card.photoUrl = url;
+            if (batchId === activePhotoBatchId) {
+              loadedRemotePhotoCount += 1;
+              syncPhotoDataset();
+            }
+          } catch (_) {
+            // Keep procedural fallback if image decoding or CORS fails
+          }
+        };
+
+        img.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+        };
+
+        img.src = url;
+      }
+
+      function randomizeAllPhotoFrames(opts = {}) {
+        activePhotoBatchId += 1;
+        loadedRemotePhotoCount = 0;
+        syncPhotoDataset();
+
+        const batchKey = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+        const thisBatch = activePhotoBatchId;
+
+        photoCards.forEach((card, idx) => {
+          loadRandomPhotoForCard(card, batchKey, idx, thisBatch);
+          if (opts.interactive) {
+            card.curScale *= 0.84;
+          }
+        });
+
+        if (opts.interactive) {
+          SoundEngine.unlockAndEnable();
+          SoundEngine.playFoley('celesta', 0.72);
+          pulseAura();
+          if (state.spatialMode !== 'nebula') {
+            setSpatialMode('nebula', true);
+          }
+          if (photoShuffleBtn) {
+            photoShuffleBtn.classList.remove('shuffling');
+            void photoShuffleBtn.offsetWidth;
+            photoShuffleBtn.classList.add('shuffling');
+            setTimeout(() => photoShuffleBtn.classList.remove('shuffling'), 720);
+          }
+        }
       }
 
       for (let i = 0; i < 8; i++) {
@@ -3436,7 +3760,7 @@
         );
         root.add(frame);
 
-        const photoMat = new THREE.MeshBasicMaterial({ map: makeAbstractPaletteArt(i) });
+        const photoMat = new THREE.MeshBasicMaterial({ map: null });
         const front = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), photoMat);
         front.position.z = 0.019;
         const back = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), photoMat);
@@ -3452,11 +3776,13 @@
         const galAng = (i / 8) * Math.PI * 2;
         const nebulaSlot = new THREE.Vector3(Math.cos(galAng) * 3.45, 2.8 + (i % 3) * 0.85, Math.sin(galAng) * 3.45);
 
-        const cardObj = { index: i, root, photoMat, treeSlot, nebulaSlot, curScale: 0.20 };
+        const cardObj = { index: i, root, photoMat, treeSlot, nebulaSlot, curScale: 0.34, loadToken: 0, sourceKind: 'procedural' };
         hit.userData.photoCard = cardObj;
         photoHitMeshes.push(hit);
         photoCards.push(cardObj);
       }
+
+      randomizeAllPhotoFrames({ interactive: false });
 
       // 3D Wax-Sealed Greeting Envelopes
       const greetingCards3D = [];
@@ -4366,7 +4692,7 @@
         } catch (_) {}
       });
 
-      // Photo Upload
+      // Photo Upload & Random Photo Shuffle
       const photoInput = document.getElementById('photoFileInput');
       document.getElementById('photoUploadBtn').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -4374,6 +4700,14 @@
         SoundEngine.unlockAndEnable();
         photoInput.click();
       });
+
+      if (photoShuffleBtn) {
+        photoShuffleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          wakeUI();
+          randomizeAllPhotoFrames({ interactive: true });
+        });
+      }
 
       photoInput.addEventListener('change', (e) => {
         const files = Array.from(e.target.files || []);
@@ -4393,8 +4727,9 @@
               tex.encoding = THREE.sRGBEncoding;
               const card = photoCards[nextUploadSlot % photoCards.length];
               nextUploadSlot += 1;
-              card.photoMat.map = tex;
-              card.photoMat.needsUpdate = true;
+              card.loadToken = (card.loadToken || 0) + 1;
+              card.sourceKind = 'upload';
+              applyPhotoTexture(card, tex);
               if (idx === 0) {
                 setSpatialMode('nebula');
                 state.focusedPhotoCard = card;
@@ -4906,6 +5241,7 @@
         else if (e.key === '4') setSpatialMode('nebula');
         else if (e.key === '5') setSpatialMode('vortex');
         else if (e.key.toLowerCase() === 'w') triggerMochiDominoWave();
+        else if (e.key.toLowerCase() === 'r') randomizeAllPhotoFrames({ interactive: true });
       });
 
       // =========================================================================
@@ -5232,7 +5568,7 @@
             dummyObj.position.copy(pc.root.position);
             dummyObj.lookAt(camera.position);
             pc.root.quaternion.slerp(dummyObj.quaternion, Math.min(1, dt * 6));
-            const targetSc = state.nebulaBlend > 0.3 ? 0.86 : 0.22;
+            const targetSc = state.nebulaBlend > 0.3 ? 0.88 : 0.34;
             pc.curScale = lerp(pc.curScale, targetSc, Math.min(1, dt * 6));
           }
           pc.root.scale.setScalar(pc.curScale);
