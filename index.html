@@ -4,9 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MochiTree — Spatial Soft-Body Installation</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js"></script>
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/confetti.browser.min.js"></script>
   <style>
     :root {
       --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
@@ -4968,6 +4967,24 @@
       let camStream = null;
       let gestureRaf = 0;
       let busyFrame = false;
+      let mpHandsLoadPromise = null;
+
+      function ensureMediaPipeHands() {
+        if (typeof window.Hands === 'function') return Promise.resolve(true);
+        if (mpHandsLoadPromise) return mpHandsLoadPromise;
+        mpHandsLoadPromise = new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';
+          s.async = true;
+          s.onload = () => resolve(typeof window.Hands === 'function');
+          s.onerror = () => {
+            mpHandsLoadPromise = null;
+            resolve(false);
+          };
+          document.head.appendChild(s);
+        });
+        return mpHandsLoadPromise;
+      }
 
       gestureBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -4987,7 +5004,9 @@
           return;
         }
 
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.Hands !== 'function') return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        const handsReady = await ensureMediaPipeHands();
+        if (!handsReady || typeof window.Hands !== 'function') return;
 
         try {
           camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
