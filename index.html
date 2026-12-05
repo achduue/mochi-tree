@@ -1848,17 +1848,7 @@
         let userMuted = false;
         let carolCursor = 0;
 
-        const MOCHI_VOICE_CLIPS = [
-          './audio/laugh-1.mp3',
-          './audio/laugh-2.mp3',
-          './audio/laugh-3.mp3',
-          './audio/mai-kachousen-1.mp3',
-          './audio/mai-kachousen-2.mp3',
-          './audio/mai-hora-1.mp3',
-          './audio/mai-hora-2.mp3',
-          './audio/mai-hora-3.mp3',
-          './audio/mai-nipponichi.mp3'
-        ];
+        const MOCHI_VOICE_CLIPS = [];
         const voiceBuffers = new Array(MOCHI_VOICE_CLIPS.length).fill(null);
         const voiceLoading = new Array(MOCHI_VOICE_CLIPS.length).fill(false);
         let voicesPreloadStarted = false;
@@ -1925,7 +1915,7 @@
         }
 
         function playMochiVoice() {
-          if (!enabled) return false;
+          if (!enabled || !MOCHI_VOICE_CLIPS.length) return false;
           const ac = ensureCtx();
           preloadMochiVoices();
 
