@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MochiTree — Spatial Soft-Body Installation</title>
+  <title>周继祖 — Spatial Soft-Body Installation</title>
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/confetti.browser.min.js"></script>
   <style>
@@ -1384,12 +1384,57 @@
         display: none;
       }
     }
+    /* ♡ 专属致意：名字 + 随机浪漫絮语 */
+    #loveCaption {
+      position: fixed;
+      top: clamp(62px, 9.2vh, 108px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 15;
+      width: min(80vw, 640px);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      animation: loveCaptionIn 1.8s cubic-bezier(0.22, 1, 0.36, 1) 1.1s forwards;
+    }
+    #loveCaption .love-name {
+      font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      font-size: clamp(21px, 4.4vw, 32px);
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.28em;
+      text-indent: 0.28em;
+      color: #f7e8cb;
+      text-shadow: 0 2px 20px rgba(0, 0, 0, 0.62), 0 0 30px rgba(230, 207, 163, 0.28);
+    }
+    #loveCaption .love-line {
+      margin-top: 9px;
+      font-family: "Songti SC", "Noto Serif SC", Georgia, serif;
+      font-size: clamp(11.5px, 2.5vw, 14.5px);
+      line-height: 1.75;
+      letter-spacing: 0.1em;
+      color: rgba(245, 237, 224, 0.9);
+      text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.44s ease;
+    }
+    @keyframes loveCaptionIn {
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #loveCaption { animation: none; opacity: 1; }
+    }
   </style>
 </head>
 <body>
   <div id="canvasContainer"></div>
   <div id="vignetteOverlay"></div>
   <canvas id="overlayFxCanvas"></canvas>
+
+  <!-- ♡ 专属致意：名字与随机浪漫絮语 -->
+  <div id="loveCaption" aria-live="polite">
+    <div class="love-name" id="loveName"></div>
+    <div class="love-line" id="loveLine"></div>
+  </div>
 
   <!-- Hidden 1:1 Reference Mochi Frog 9-Angle Turntable & Dispenser Nozzle Assets -->
   <div id="mochiSpriteVault" hidden aria-hidden="true">
@@ -3907,12 +3952,69 @@
       // 3D Wax-Sealed Greeting Envelopes
       const greetingCards3D = [];
       const greetingCardHits = [];
-      const CARD_TEMPLATES = [
-        { to: 'To You', body: 'May your winter stay soft, bright, and unhurried.', from: '✦', paper: 'custard' },
-        { to: '♡', body: 'Starlight on the boughs, warmth on the mirror lake.', from: 'Yours', paper: 'blush' },
-        { to: 'Dear Friend', body: 'Wishing you gentle days and luminous nights ahead.', from: 'With Warmth', paper: 'mint' },
-        { to: 'Winter Solstice', body: 'Every small light gathered in the dark shines for you.', from: '✦', paper: 'velvet' }
+
+      // ♡ 专属致意：名字 + 随机浪漫絮语
+      const LOVE_NAME = '周继祖';
+      const LOVE_LINES = [
+        '雪落在整棵树上，我只想落在你身上。',
+        '灯是我一盏盏点亮的，每一盏都写着你的名字。',
+        '极光路过的时候，替我轻轻抱了你一下。',
+        '世界很吵，只有你是安静的。',
+        '我把想说的话折成星子，挂满了整片夜空。',
+        '今晚的星很多，我只认得你那一颗。',
+        '树会亮，湖会静，而我一直站在你这边。',
+        '愿你的每一次回头，都恰好看见我。',
+        '如果浪漫有形状，大概是你笑起来的样子。',
+        '想把这夜色分你一半，暖的那一半。',
+        '风从很远的地方来，带来一句：我很想你。',
+        '雪落满肩是冬天，你落进心里是一生。',
+        '我数遍整片星空的灯，还是觉得你更亮。',
+        '愿你所有的奔赴，都有我在的那一头。'
       ];
+      const CARD_SIGNATURES = ['✦', 'Yours', 'With Love', '— 冬夜'];
+      let loveLineIdx = -1;
+      function pickLoveLine() {
+        if (!LOVE_LINES.length) return '✦';
+        let i = Math.floor(Math.random() * LOVE_LINES.length);
+        if (LOVE_LINES.length > 1 && i === loveLineIdx) i = (i + 1) % LOVE_LINES.length;
+        loveLineIdx = i;
+        return LOVE_LINES[i];
+      }
+      function pickSignature() {
+        return CARD_SIGNATURES[Math.floor(Math.random() * CARD_SIGNATURES.length)];
+      }
+      const CARD_TEMPLATES = (() => {
+        const papers = ['custard', 'blush', 'mint', 'velvet'];
+        const pool = LOVE_LINES.slice();
+        for (let i = pool.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = pool[i];
+          pool[i] = pool[j];
+          pool[j] = tmp;
+        }
+        return papers.map((paper, i) => ({
+          to: `致 ${LOVE_NAME}`,
+          body: pool[i % pool.length],
+          from: i % 2 === 0 ? '✦' : pickSignature(),
+          paper
+        }));
+      })();
+      function mountLoveCaption() {
+        const nameEl = document.getElementById('loveName');
+        const lineEl = document.getElementById('loveLine');
+        if (!nameEl || !lineEl) return;
+        nameEl.textContent = LOVE_NAME;
+        lineEl.textContent = pickLoveLine();
+        lineEl.style.opacity = '1';
+        window.setInterval(() => {
+          lineEl.style.opacity = '0';
+          window.setTimeout(() => {
+            lineEl.textContent = pickLoveLine();
+            lineEl.style.opacity = '1';
+          }, 440);
+        }, 11000);
+      }
+      mountLoveCaption();
 
       function loadUserCards() {
         try {
@@ -4874,7 +4976,6 @@
       const cardViewerModal = document.getElementById('cardViewerModal');
       const cardViewerSheet = document.getElementById('cardViewerSheet');
       let draftPaper = 'custard';
-      let inspireIdx = 0;
 
       document.getElementById('topAddCardBtn').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -4905,11 +5006,9 @@
 
       document.getElementById('cardInspireBtn').addEventListener('click', (e) => {
         e.stopPropagation();
-        const tpl = CARD_TEMPLATES[inspireIdx % CARD_TEMPLATES.length];
-        inspireIdx += 1;
-        cardToInput.value = tpl.to;
-        cardBodyInput.value = tpl.body;
-        cardFromInput.value = tpl.from;
+        cardToInput.value = `致 ${LOVE_NAME}`;
+        cardBodyInput.value = pickLoveLine();
+        cardFromInput.value = pickSignature();
         SoundEngine.playFoley('click');
       });
 
