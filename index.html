@@ -3969,9 +3969,28 @@
         '风从很远的地方来，带来一句：我很想你。',
         '雪落满肩是冬天，你落进心里是一生。',
         '我数遍整片星空的灯，还是觉得你更亮。',
-        '愿你所有的奔赴，都有我在的那一头。'
+        '愿你所有的奔赴，都有我在的那一头。',
+        '这一树的灯，是我攒了一整个秋天的想念。',
+        '你不必回头，我一直站在你的影子里。',
+        '冬天的风很硬，你在我这里可以软一点。',
+        '别急着长大，我陪你在雪里再站一会儿。',
+        '我把名字写进灯的最深处，只有你看得见。',
+        '愿你不必逞强，也永远有人替你温柔。',
+        '这一夜很静，静得刚好装得下你。',
+        '我没什么可送你的，只有一整片会发光的夜。',
+        '你走过的地方，雪都会慢一点落下。',
+        '想和你一起，把这棵树看到老。',
+        '热闹都散场了，剩下这棵树，还有你。',
+        '我把冬天过得很好，因为心里住着你。',
+        '如果冷，就往我这边靠一靠，灯是暖的。',
+        '你笑起来的时候，全世界的雪都朝一个方向落。',
+        '愿你的每个明天，都比今天多一点甜。',
+        '我把星星一颗颗放下，只为照亮你回去的路。',
+        '值得我熬夜的东西不多，你是其中一个。',
+        '无论多晚，这里都为你留着一盏灯。'
       ];
-      const CARD_SIGNATURES = ['✦', 'Yours', 'With Love', '— 冬夜'];
+      const CARD_SIGNATURES = ['✦', 'Yours', 'With Love', '— 冬夜的想念'];
+      const CARD_GREETINGS = ['致 周继祖', '周继祖 启', '给 周继祖', '周继祖 收'];
       let loveLineIdx = -1;
       function pickLoveLine() {
         if (!LOVE_LINES.length) return '✦';
@@ -3983,6 +4002,15 @@
       function pickSignature() {
         return CARD_SIGNATURES[Math.floor(Math.random() * CARD_SIGNATURES.length)];
       }
+      function rotateLoveLine() {
+        const lineEl = document.getElementById('loveLine');
+        if (!lineEl) return;
+        lineEl.style.opacity = '0';
+        window.setTimeout(() => {
+          lineEl.textContent = pickLoveLine();
+          lineEl.style.opacity = '1';
+        }, 440);
+      }
       const CARD_TEMPLATES = (() => {
         const papers = ['custard', 'blush', 'mint', 'velvet'];
         const pool = LOVE_LINES.slice();
@@ -3993,7 +4021,7 @@
           pool[j] = tmp;
         }
         return papers.map((paper, i) => ({
-          to: `致 ${LOVE_NAME}`,
+          to: CARD_GREETINGS[i % CARD_GREETINGS.length],
           body: pool[i % pool.length],
           from: i % 2 === 0 ? '✦' : pickSignature(),
           paper
@@ -4006,13 +4034,7 @@
         nameEl.textContent = LOVE_NAME;
         lineEl.textContent = pickLoveLine();
         lineEl.style.opacity = '1';
-        window.setInterval(() => {
-          lineEl.style.opacity = '0';
-          window.setTimeout(() => {
-            lineEl.textContent = pickLoveLine();
-            lineEl.style.opacity = '1';
-          }, 440);
-        }, 11000);
+        window.setInterval(rotateLoveLine, 11000);
       }
       mountLoveCaption();
 
@@ -4931,6 +4953,7 @@
           e.stopPropagation();
           wakeUI();
           randomizeAllPhotoFrames({ interactive: true });
+          rotateLoveLine();
         });
       }
 
